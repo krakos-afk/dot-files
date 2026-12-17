@@ -1,0 +1,77 @@
+#!/bin/bash
+
+STEP=5
+MIN=1
+
+# ensure brightnessctl is available
+if ! command -v brightnessctl >/dev/null 2>&1; then
+  echo "⚠️ N/A"
+  exit 0
+fi
+
+# Try to get raw current and max values, compute percentage
+CUR=$(brightnessctl g 2>/dev/null)
+MAX=$(brightnessctl m 2>/dev/null)
+
+PERCENT=""
+if [[ "$CUR" =~ ^[0-9]+$ && "$MAX" =~ ^[0-9]+ && "$MAX" -gt 0 ]]; then
+  PERCENT=$(( CUR * 100 / MAX ))
+else
+  # fallback to -m parsing (some installations expose percent there)
+  PERCENT=$(brightnessctl -m 2>/dev/null | awk -F, '{print $4}' | tr -d '%' )
+fi
+
+# Ensure PERCENT is a number and in range 0..100
+PERCENT=${PERCENT//[^0-9]/}
+PERCENT=${PERCENT:-0}
+if (( PERCENT < 0 )); then PERCENT=0; fi
+if (( PERCENT > 100 )); then PERCENT=100; fi
+
+# If BLOCK_BUTTON is set, handle scroll and print updated value
+if [[ -n "$BLOCK_BUTTON" ]]; then
+  if [[ "$BLOCK_BUTTON" == "4" ]]; then
+    NEW=$((PERCENT + STEP))
+    (( NEW > 100 )) && NEW=100
+    brightnessctl set "${NEW}%" >/dev/null 2>&1
+  elif [[ "$BLOCK_BUTTON" == "5" ]]; then
+    NEW=$((PERCENT - STEP))
+    (( NEW < MIN )) && NEW=$MIN
+    brightnessctl set "${NEW}%" >/dev/null 2>&1
+  fi
+
+  # recompute and print updated percentage so i3blocks has output
+  CUR=$(brightnessctl g 2>/dev/null)
+  MAX=$(brightnessctl m 2>/dev/null)
+  if [[ "$CUR" =~ ^[0-9]+$ && "$MAX" =~ ^[0-9]+ && "$MAX" -gt 0 ]]; then
+    PERCENT=$(( CUR * 100 / MAX ))
+  else
+    PERCENT=$(brightnessctl -m 2>/dev/null | awk -F, '{print $4}' | tr -d '%' )
+  fi
+  PERCENT=${PERCENT//[^0-9]/}
+  PERCENT=${PERCENT:-0}
+  if (( PERCENT < 0 )); then PERCENT=0; fi
+  if (( PERCENT > 100 )); then PERCENT=100; fi
+
+  if (( PERCENT < 30 )); then
+    ICON="🔅"
+  elif (( PERCENT < 70 )); then
+    ICON="🌤"
+  else
+    ICON="🔆"
+  fi
+
+  echo "$ICON ${PERCENT}%"
+  exit 0
+fi
+
+# No BLOCK_BUTTON: just print brightness with icon
+if (( PERCENT < 30 )); then
+  ICON="🔅"
+elif (( PERCENT < 70 )); then
+  ICON="🌤"
+else
+  ICON="🔆"
+fi
+
+echo "$ICON ${PERCENT}%"
+

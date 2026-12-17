@@ -1,0 +1,20 @@
+configuration {
+    modes:          "drun,run,symlinks:/home/nom/.config/rofi/symlinks,files:/home/nom/.config/rofi/files,filebrowser";
+    font:           "Thunderman 12";
+    show-icons:     true;
+    icon-theme:     "bloom-dark";
+    drun-display-format: "{name}";
+    display-drun:   "apps";
+    display-run:    "run";
+    display-symlinks: "symlinks";
+    display-files:  "files";
+    display-filebrowser: "browser";
+    filebrowser {
+        directory:          "/home/nom";
+        show-hidden:         false;
+    }
+    fuzzy:          true;
+    matching:       "fuzzy";
+}
+
+@theme "~/.config/rofi/theme.rasi"

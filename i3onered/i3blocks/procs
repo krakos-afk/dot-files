@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# procs: shows process count, left-click opens floating process viewer
+
+if [ "$BLOCK_BUTTON" = "1" ]; then
+    kitty --title i3blocks-procs -e bash -c '
+        printf "\n  %-6s %-5s %-5s %s\n" PID CPU% MEM% COMMAND
+        echo
+        ps -eo pid,pcpu,pmem,comm --sort=-%cpu --no-headers | head -25 | \
+            awk "{printf \"  %-6s %-5s %-5s %s\\n\", \$1, \$2, \$3, \$4}"
+        printf "\n  [q to close]\n"
+        read -rsn1 key; while [[ "$key" != "q" ]]; do read -rsn1 key; done
+    ' &
+fi
+
+count=$(ps --no-headers -e | wc -l)
+echo "<span color=\"#e5c07b\">${count}p</span>"

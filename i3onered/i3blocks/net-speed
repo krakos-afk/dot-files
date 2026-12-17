@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# net-speed: shows upload/download speed for the active interface
+
+if [ -n "$BLOCK_BUTTON" ]; then
+    SCRIPT=/tmp/i3blocks-net-procs.sh
+    cat > "$SCRIPT" << 'EOF'
+#!/usr/bin/env bash
+echo "Active network processes:"
+echo "─────────────────────────────────────────────────────"
+procs=$(ss -tnp state established 2>/dev/null | awk 'NR>1 && /users:/ {
+    match($0, /users:\(\("([^"]+)"/, a)
+    if (a[1] != "") printf "%-22s %s\n", a[1], $5
+}' | sort -u)
+if [ -z "$procs" ]; then
+    echo "(no active connections)"
+else
+    echo "$procs"
+fi
+
+printf "\n  [q to close]\n"
+read -rsn1 key; while [[ "$key" != "q" ]]; do read -rsn1 key; done
+EOF
+    chmod +x "$SCRIPT"
+    kitty --title "net-procs" --override initial_window_width=60c --override initial_window_height=20c bash "$SCRIPT" &
+    exit 0
+fi
+
+IFACE=$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev") print $(i+1)}' | head -1)
+
+if [ -z "$IFACE" ]; then
+    echo "<span color=\"#7c8390\">offline</span>"
+    exit 0
+fi
+
+STATE_RX="/tmp/i3blocks-net-rx-${IFACE}"
+STATE_TX="/tmp/i3blocks-net-tx-${IFACE}"
+STATE_TS="/tmp/i3blocks-net-ts-${IFACE}"
+
+# Read current bytes
+read -r rx tx <<< "$(awk -v iface="${IFACE}:" '$1==iface {print $2, $10}' /proc/net/dev)"
+
+now=$(date +%s%N)  # nanoseconds for precision
+
+format_speed() {
+    local bytes=$1
+    if [ "$bytes" -ge 1048576 ]; then
+        printf "%.1fM" "$(echo "scale=1; $bytes / 1048576" | bc)"
+    elif [ "$bytes" -ge 1024 ]; then
+        printf "%dK" $(( bytes / 1024 ))
+    else
+        printf "%dB" "$bytes"
+    fi
+}
+
+if [ -f "$STATE_RX" ] && [ -f "$STATE_TX" ] && [ -f "$STATE_TS" ]; then
+    prev_rx=$(cat "$STATE_RX")
+    prev_tx=$(cat "$STATE_TX")
+    prev_ts=$(cat "$STATE_TS")
+
+    elapsed_ns=$(( now - prev_ts ))
+    elapsed_s_x10=$(( elapsed_ns / 100000000 ))  # tenths of a second
+
+    if [ "$elapsed_s_x10" -gt 0 ]; then
+        rx_speed=$(( (rx - prev_rx) * 10 / elapsed_s_x10 ))
+        tx_speed=$(( (tx - prev_tx) * 10 / elapsed_s_x10 ))
+    else
+        rx_speed=0
+        tx_speed=0
+    fi
+
+    rx_fmt=$(format_speed "$rx_speed")
+    tx_fmt=$(format_speed "$tx_speed")
+
+    echo "<span color=\"#56b6c2\">↑${tx_fmt}</span> <span color=\"#98c379\">↓${rx_fmt}</span>"
+else
+    echo "<span color=\"#7c8390\">…</span>"
+fi
+
+# Save state
+echo "$rx" > "$STATE_RX"
+echo "$tx" > "$STATE_TX"
+echo "$now" > "$STATE_TS"

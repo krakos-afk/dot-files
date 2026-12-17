@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# gpu: shows AMD/NVIDIA GPU usage and VRAM usage
+
+# Left-click opens nvtop
+if [ "$BLOCK_BUTTON" = "1" ]; then
+    kitty --title nvtop -e nvtop &
+    sleep 0.3
+    i3-msg '[title="nvtop"] floating enable, resize set 1000 600, move position center' >/dev/null 2>&1
+fi
+
+color_for() {
+    local val=$1
+    if [ "$val" -ge 80 ]; then
+        echo "#e06c75"
+    elif [ "$val" -ge 50 ]; then
+        echo "#e5c07b"
+    else
+        echo "#dcdfe4"
+    fi
+}
+
+output=""
+
+# --- NVIDIA ---
+if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
+    read -r gpu_use vram_used vram_total < <(nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total \
+        --format=csv,noheader,nounits 2>/dev/null | awk -F', ' '{print $1, $2, $3}')
+    if [ -n "$gpu_use" ]; then
+        gpu_color=$(color_for "$gpu_use")
+        output+="<span color=\"#56b6c2\">N </span><span color=\"${gpu_color}\">${gpu_use}%</span>"
+    fi
+fi
+
+# --- AMD ---
+amd_busy=""
+
+for card in /sys/class/drm/card*/device; do
+    [ -f "$card/gpu_busy_percent" ] || continue
+    amd_busy=$(cat "$card/gpu_busy_percent" 2>/dev/null)
+    break
+done
+
+if [ -n "$amd_busy" ]; then
+    gpu_color=$(color_for "$amd_busy")
+    [ -n "$output" ] && output+="  "
+    output+="<span color=\"#e5c07b\">A </span><span color=\"${gpu_color}\">${amd_busy}%</span>"
+fi
+
+if [ -z "$output" ]; then
+    echo "<span color=\"#7c8390\">no gpu</span>"
+else
+    echo "$output"
+fi

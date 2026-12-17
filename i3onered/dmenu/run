@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# launcher — rofi with One Dark theme + fuzzy search
+
+rofi -show drun

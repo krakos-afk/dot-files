@@ -1,0 +1,110 @@
+#!/bin/bash
+# Volume block for i3blocks using pulseaudio (pactl/amixer)
+# Using Unicode emoji/icons supported by Noto fonts
+
+# === Configuration ===
+AUDIO_HIGH_SYMBOL="🔊"
+AUDIO_MED_SYMBOL="🔉"
+AUDIO_LOW_SYMBOL="🔈"
+AUDIO_MUTED_SYMBOL="🔇"
+
+AUDIO_MED_THRESH=50
+AUDIO_LOW_THRESH=10
+
+DEFAULT_COLOR="#FFFFFF"
+MUTED_COLOR="#777777"
+
+AUDIO_DELTA=5
+
+MIXER=""
+SCONTROL=""
+
+# === Detect mixer if not set ===
+if [[ -z "$MIXER" ]]; then
+    if amixer -D pulse info >/dev/null 2>&1; then
+        MIXER="pulse"
+    else
+        MIXER="default"
+    fi
+fi
+
+if [[ -z "$SCONTROL" ]]; then
+    SCONTROL=$(amixer -D "$MIXER" scontrols | sed -n "s/Simple mixer control '\([^']*\)',0/\1/p" | head -n1)
+fi
+
+# === Functions ===
+
+function move_sinks_to_new_default {
+    local default_sink="$1"
+    pactl list sink-inputs | grep 'Sink Input #' | grep -o '[0-9]\+' | while read -r input; do
+        pactl move-sink-input "$input" "$default_sink"
+    done
+}
+
+function set_default_playback_device_next {
+    local inc=${1:-1}
+    local sinks=($(pactl list sinks | grep "^Sink #" | awk '{print $3}'))
+    local default_sink=$(pactl get-default-sink)
+    local index=0
+    for i in "${!sinks[@]}"; do
+        if [[ "${sinks[$i]}" == "$default_sink" ]]; then
+            index=$i
+            break
+        fi
+    done
+    local new_index=$(( (index + inc + ${#sinks[@]}) % ${#sinks[@]} ))
+    local new_sink=${sinks[$new_index]}
+    pactl set-default-sink "$new_sink"
+    move_sinks_to_new_default "$new_sink"
+}
+
+function print_volume_block {
+    local default_sink=$(pactl get-default-sink)
+    local mute=$(pactl get-sink-mute "$default_sink")
+    local muted=0
+    if [[ "$mute" == *"yes"* ]]; then
+        muted=1
+    fi
+
+    local vol_raw=$(pactl list sinks | grep -A 15 "Name: $default_sink" | grep "Volume:" | head -1)
+    local vol=$(echo "$vol_raw" | grep -oP '\d+%' | head -1 | tr -d '%')
+
+    local icon color
+    if [[ $muted -eq 1 ]]; then
+        icon=$AUDIO_MUTED_SYMBOL
+        color=$MUTED_COLOR
+        vol=0
+    else
+        if (( vol >= AUDIO_MED_THRESH )); then
+            icon=$AUDIO_HIGH_SYMBOL
+        elif (( vol >= AUDIO_LOW_THRESH )); then
+            icon=$AUDIO_MED_SYMBOL
+        else
+            icon=$AUDIO_LOW_SYMBOL
+        fi
+        color=$DEFAULT_COLOR
+    fi
+
+    # i3blocks color output: echo text, then on a separate line color code
+    echo "$icon ${vol}%"
+    echo "$color"
+}
+
+# === Handle mouse buttons ===
+case "$BLOCK_BUTTON" in
+    1)  # Left click: cycle default sink forward
+        set_default_playback_device_next 1
+        ;;
+    3)  # Right click: cycle default sink backward
+        set_default_playback_device_next -1
+        ;;
+    4)  # Scroll up: increase volume
+        amixer -D "$MIXER" sset "$SCONTROL" ${AUDIO_DELTA}%+ >/dev/null
+        ;;
+    5)  # Scroll down: decrease volume
+        amixer -D "$MIXER" sset "$SCONTROL" ${AUDIO_DELTA}%- >/dev/null
+        ;;
+esac
+
+print_volume_block
+

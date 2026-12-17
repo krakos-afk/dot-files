@@ -1,0 +1,170 @@
+/* ==========================================================
+ * Blood Crimson
+ * ========================================================== */
+
+* {
+    /* Palette */
+    bg:             rgba(6,5,6,82%);
+    bg-alt:         rgba(18,18,18,92%);
+
+    fg:             #D9D5C8;
+    fg-muted:       #66615C;
+
+    accent:         #6E232B;
+    accent-light:   #8A3945;
+    neon:           #FF4D5E;
+
+    border-col:     #2A2A2A;
+    urgent:         #C93A48;
+
+    background-color: transparent;
+    text-color: @fg;
+}
+
+/* ----------------------------------------------------------
+ * Window
+ * ---------------------------------------------------------- */
+
+window {
+    width: 720px;
+
+    background-color: @bg;
+
+    border: 1px;
+    border-color: @border-col;
+
+    border-radius: 0px;
+
+    padding: 18px;
+}
+
+/* ----------------------------------------------------------
+ * Layout
+ * ---------------------------------------------------------- */
+
+mainbox {
+    background-color: transparent;
+
+    spacing: 14px;
+
+    children: [ inputbar, listview ];
+}
+
+/* ----------------------------------------------------------
+ * Search
+ * ---------------------------------------------------------- */
+
+inputbar {
+    background-color: @bg-alt;
+
+    border: 1px;
+    border-color: @border-col;
+
+    padding: 12px;
+
+    spacing: 10px;
+
+    children: [ prompt, entry ];
+}
+
+prompt {
+    background-color: transparent;
+
+    text-color: @accent;
+
+    font: "thunderman 12";
+}
+
+entry {
+    background-color: transparent;
+
+    text-color: @fg;
+
+    placeholder: "Search...";
+    placeholder-color: @fg-muted;
+}
+
+/* ----------------------------------------------------------
+ * List
+ * ---------------------------------------------------------- */
+
+listview {
+    background-color: transparent;
+
+    lines: 12;
+
+    scrollbar: false;
+
+    spacing: 6px;
+
+    padding: 0px;
+}
+
+/* ----------------------------------------------------------
+ * Elements
+ * ---------------------------------------------------------- */
+
+element {
+    background-color: transparent;
+
+    padding: 10px 14px;
+
+    spacing: 12px;
+
+    children: [ element-icon, element-text ];
+}
+
+element-icon {
+    size: 22px;
+    background-color: transparent;
+}
+
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    vertical-align: 0.5;
+}
+
+/* ----------------------------------------------------------
+ * Normal
+ * ---------------------------------------------------------- */
+
+element normal.normal,
+element alternate.normal {
+    background-color: transparent;
+    text-color: @fg-muted;
+}
+
+/* ----------------------------------------------------------
+ * Selected
+ * ---------------------------------------------------------- */
+
+element selected.normal,
+element selected.alternate {
+    background-color: @bg-alt;
+
+    border: 1px;
+    border-color: @accent;
+
+    text-color: @neon;
+
+    padding: 10px 14px;
+}
+
+/* ----------------------------------------------------------
+ * Urgent
+ * ---------------------------------------------------------- */
+
+element urgent.normal,
+element urgent.alternate {
+    text-color: @urgent;
+}
+
+element selected.urgent {
+    background-color: @bg-alt;
+
+    border: 1px;
+    border-color: @urgent;
+
+    text-color: @urgent;
+}

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# disk-io: shows disk read/write throughput via /proc/diskstats
+
+# Auto-detect the base device for the root filesystem
+DEV=$(lsblk -no pkname "$(df / | awk 'NR==2{print $1}')" 2>/dev/null | head -1)
+
+if [ -z "$DEV" ]; then
+    echo "<span color=\"#7c8390\">io --</span>"
+    exit 0
+fi
+
+STATE_R="/tmp/i3blocks-diskio-r-${DEV}"
+STATE_W="/tmp/i3blocks-diskio-w-${DEV}"
+STATE_TS="/tmp/i3blocks-diskio-ts-${DEV}"
+
+# /proc/diskstats fields: 3=name 6=sectors_read 10=sectors_written (512B each)
+read -r sectors_r sectors_w <<< "$(awk -v dev="$DEV" '$3==dev {print $6, $10}' /proc/diskstats)"
+
+if [ -z "$sectors_r" ]; then
+    echo "<span color=\"#7c8390\">io --</span>"
+    exit 0
+fi
+
+now=$(date +%s%N)
+
+format_speed() {
+    local bytes=$1
+    if [ "$bytes" -ge 1048576 ]; then
+        printf "%.1fM" "$(echo "scale=1; $bytes / 1048576" | bc)"
+    elif [ "$bytes" -ge 1024 ]; then
+        printf "%dK" $(( bytes / 1024 ))
+    else
+        printf "%dB" "$bytes"
+    fi
+}
+
+if [ -f "$STATE_R" ] && [ -f "$STATE_W" ] && [ -f "$STATE_TS" ]; then
+    prev_r=$(cat "$STATE_R")
+    prev_w=$(cat "$STATE_W")
+    prev_ts=$(cat "$STATE_TS")
+
+    elapsed_ns=$(( now - prev_ts ))
+    elapsed_s_x10=$(( elapsed_ns / 100000000 ))
+
+    if [ "$elapsed_s_x10" -gt 0 ]; then
+        # sectors are 512 bytes
+        r_speed=$(( (sectors_r - prev_r) * 512 * 10 / elapsed_s_x10 ))
+        w_speed=$(( (sectors_w - prev_w) * 512 * 10 / elapsed_s_x10 ))
+    else
+        r_speed=0
+        w_speed=0
+    fi
+
+    disk_pct=$(df / | awk 'NR==2{print $5}')
+    r_fmt=$(format_speed "$r_speed")
+    w_fmt=$(format_speed "$w_speed")
+
+    echo "<span color=\"#61afef\">D</span><span color=\"#dcdfe4\">${disk_pct}</span>  <span color=\"#98c379\">r${r_fmt}</span> <span color=\"#e06c75\">w${w_fmt}</span>"
+else
+    echo "<span color=\"#7c8390\">io …</span>"
+fi
+
+echo "$sectors_r" > "$STATE_R"
+echo "$sectors_w" > "$STATE_W"
+echo "$now"       > "$STATE_TS"

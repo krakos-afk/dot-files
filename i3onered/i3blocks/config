@@ -1,0 +1,63 @@
+# ==========================================
+# i3blocks Configuration
+# ==========================================
+separator_block_width=16
+color=#abb2bf
+markup=pango
+
+
+[gpu]
+command=~/.config/i3blocks/gpu
+interval=5
+separator_block_width=8
+
+[temp]
+command=~/.config/i3blocks/temp
+interval=3
+separator_block_width=8
+
+[procs]
+command=~/.config/i3blocks/procs
+interval=5
+separator_block_width=8
+
+[disk-io]
+command=~/.config/i3blocks/disk-io
+interval=5
+signal=16
+separator_block_width=8
+
+
+[net-speed]
+command=~/.config/i3blocks/net-speed
+interval=5
+signal=14
+separator_block_width=8
+
+
+[cpu-mem]
+command=~/.config/i3blocks/cpu-mem
+interval=5
+signal=12
+
+[battery]
+command=BAT=/sys/class/power_supply/BAT1; cap=$(cat $BAT/capacity); st=$(cat $BAT/status); if [ "$st" = "Charging" ]; then col="#98c379"; elif [ "$cap" -le 15 ]; then col="#e06c75"; elif [ "$cap" -le 30 ]; then col="#e5c07b"; else col="#dcdfe4"; fi; echo "<span color=\"#61afef\">BAT </span><span color=\"$col\">${cap}%</span>"
+interval=30
+signal=15
+
+
+[brightness]
+label=<span color="#61afef">B</span>
+command=case $BLOCK_BUTTON in 4) brightnessctl set +5% > /dev/null;; 5) brightnessctl set 5%- > /dev/null;; esac; brightnessctl -m | awk -F, '{print $4}'
+interval=30
+signal=11
+
+[volume]
+label=<span color="#98c379">V</span>
+command=case $BLOCK_BUTTON in 4) amixer sset Master 5%+ > /dev/null;; 5) amixer sset Master 5%- > /dev/null;; esac; amixer sget Master | awk -F"[][]" '/Left:/ { print $2 }'
+interval=30
+signal=10
+
+[time]
+command=~/.config/i3blocks/time-block
+interval=1

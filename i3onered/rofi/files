@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Rofi script mode: search files under $HOME
+# Uses a cache that refreshes in the background so rofi opens instantly.
+
+CACHE="$HOME/.cache/rofi-files.cache"
+LOCK="$HOME/.cache/rofi-files.lock"
+
+refresh_cache() {
+    # Run only one refresh at a time
+    [ -e "$LOCK" ] && return
+    touch "$LOCK"
+    fd --type f \
+        --max-depth 5 \
+        --exclude '.cache' \
+        --exclude '.git' \
+        --exclude 'node_modules' \
+        --exclude '.npm' \
+        --exclude '.mozilla' \
+        --exclude 'Steam' \
+        --exclude '.cargo' \
+        --exclude 'go/pkg' \
+        --base-directory "$HOME" \
+        2>/dev/null > "$CACHE.tmp" && mv "$CACHE.tmp" "$CACHE"
+    rm -f "$LOCK"
+}
+
+if [ -z "$1" ]; then
+    # Serve cache immediately; refresh in background if stale (>5 min)
+    if [ ! -f "$CACHE" ]; then
+        # First ever run — build cache synchronously (no choice)
+        refresh_cache
+    elif [ "$(( $(date +%s) - $(stat -c %Y "$CACHE") ))" -gt 300 ]; then
+        refresh_cache &
+    fi
+    cat "$CACHE" 2>/dev/null
+else
+    xdg-open "$HOME/$1" &
+fi

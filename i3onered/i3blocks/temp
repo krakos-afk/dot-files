@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# temp: shows key temps in bar, click opens full floating temp monitor
+
+if [ -n "$BLOCK_BUTTON" ]; then
+    SCRIPT=/tmp/i3blocks-temp-watch.sh
+    cat > "$SCRIPT" << 'EOF'
+#!/usr/bin/env bash
+tput civis
+trap 'tput cnorm; exit' EXIT INT
+while true; do
+    buf=""
+    buf+="━━━━━━━━━━━━━━━━━  CPU  ━━━━━━━━━━━━━━━━━\n"
+    buf+=$(sensors k10temp-pci-00c3 2>/dev/null | grep -E 'Tctl|Tccd' | awk '{printf "  %-12s %s\n", $1, $2}')
+    buf+="\n\n"
+    buf+="━━━━━━━━━━━━━━━  AMD GPU  ━━━━━━━━━━━━━━━\n"
+    buf+=$(sensors amdgpu-pci-0600 2>/dev/null | grep -E 'edge|PPT|sclk' | awk '{printf "  %-12s %s\n", $1, $2}')
+    buf+="\n\n"
+    if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
+        buf+="━━━━━━━━━━━━━━  NVIDIA GPU  ━━━━━━━━━━━━━━\n"
+        buf+=$(nvidia-smi --query-gpu=name,temperature.gpu,power.draw,clocks.gr,clocks.mem \
+            --format=csv,noheader 2>/dev/null | awk -F', ' '{
+            printf "  %-12s %s\n  %-12s %s°C\n  %-12s %s\n  %-12s %s\n  %-12s %s\n",
+            "Name:", $1, "Temp:", $2, "Power:", $3, "Core clk:", $4, "Mem clk:", $5
+        }')
+        buf+="\n\n"
+    fi
+    buf+="━━━━━━━━━━━━━━━  NVME  ━━━━━━━━━━━━━━━━━\n"
+    buf+=$(sensors 2>/dev/null | awk '/^nvme/{name=$1} /Composite:/{printf "  %-14s %s\n", name, $2}')
+    buf+="\n\n"
+    buf+="━━━━━━━━━━━━━━━  OTHER  ━━━━━━━━━━━━━━━━\n"
+    buf+=$(sensors 2>/dev/null | awk '/^acpitz|^mt7921/{name=$1} /temp1:/{printf "  %-14s %s\n", name, $2}')
+    buf+="\n\n"
+    buf+="  updated: $(date +%H:%M:%S)   [q to quit]"
+    tput cup 0 0
+    printf "%b" "$buf"
+    read -t 1 -n1 key && [ "$key" = "q" ] && break
+done
+EOF
+    chmod +x "$SCRIPT"
+    kitty --title "temp-monitor" --override initial_window_width=55c --override initial_window_height=30c bash "$SCRIPT" &
+    exit 0
+fi
+
+# --- Bar display ---
+cpu_temp=$(sensors k10temp-pci-00c3 2>/dev/null | awk '/Tctl/ {gsub(/[+°C]/,"",$2); print int($2); exit}')
+amd_temp=$(sensors amdgpu-pci-0600 2>/dev/null | awk '/edge/ {gsub(/[+°C]/,"",$2); print int($2); exit}')
+nv_temp=""
+if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
+    nv_temp=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader 2>/dev/null | tr -d ' ')
+fi
+
+color_temp() {
+    local t=$1
+    if [ "$t" -ge 85 ]; then echo "#e06c75"
+    elif [ "$t" -ge 70 ]; then echo "#e5c07b"
+    else echo "#dcdfe4"
+    fi
+}
+
+out=""
+if [ -n "$cpu_temp" ]; then
+    c=$(color_temp "$cpu_temp")
+    out+="<span color=\"#e06c75\">C </span><span color=\"${c}\">${cpu_temp}°</span>"
+fi
+if [ -n "$amd_temp" ]; then
+    c=$(color_temp "$amd_temp")
+    [ -n "$out" ] && out+="  "
+    out+="<span color=\"#e5c07b\">A </span><span color=\"${c}\">${amd_temp}°</span>"
+fi
+if [ -n "$nv_temp" ]; then
+    c=$(color_temp "$nv_temp")
+    [ -n "$out" ] && out+="  "
+    out+="<span color=\"#56b6c2\">N </span><span color=\"${c}\">${nv_temp}°</span>"
+fi
+
+[ -z "$out" ] && out="<span color=\"#7c8390\">no temp</span>"
+echo "$out"
